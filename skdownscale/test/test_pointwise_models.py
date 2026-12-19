@@ -342,3 +342,28 @@ def test_EquidistantCdfMatcher():
             assert (y_test.reshape(-1, 1) == (y_train.values + projected_change)).all()
         elif kind == 'ratio':
             assert (y_test.reshape(-1, 1) == (y_train.values * projected_change)).all()
+
+
+def test_gard_analog_regression_exceedance_prob_is_the_probability_of_exceeding():
+    # y rises with X, so near X = 0.6 most analogs exceed thresh = 5 (y = 10 X).
+    X = pd.DataFrame({'x': np.linspace(0, 1, 201)})
+    y = pd.DataFrame({'y': 10 * X['x']})
+
+    model = AnalogRegression(n_analogs=100, thresh=5)
+    model.fit(X, y)
+    out = model.predict(pd.DataFrame({'x': [0.6, 0.4]}))
+
+    assert out['exceedance_prob'].iloc[0] > 0.5
+    assert out['exceedance_prob'].iloc[1] < 0.5
+
+
+def test_EquidistantCdfMatcher_max_ratio():
+    x = np.arange(1, 22)
+    X_train = pd.DataFrame(x)
+    y_train = pd.DataFrame(x + 3)
+
+    model = EquidistantCdfMatcher(kind='ratio', max_ratio=2.0)
+    model.fit(X=X_train, y=y_train)
+    y_test = model.predict(pd.DataFrame(x * 5))
+
+    np.testing.assert_allclose(y_test.reshape(-1, 1), y_train.values * 2.0)
