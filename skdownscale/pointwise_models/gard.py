@@ -207,7 +207,7 @@ class AnalogRegression(AnalogBase):
         binary_y = exceed_ind.astype(np.int8)
         if not np.all(binary_y == 1):
             logistic_model.fit(x, binary_y)
-            exceedance_prob = logistic_model.predict_proba(X)[0, 0]
+            exceedance_prob = logistic_model.predict_proba(X)[0, 1]
         else:
             exceedance_prob = 1.0
 
