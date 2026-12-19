@@ -342,3 +342,15 @@ def test_EquidistantCdfMatcher():
             assert (y_test.reshape(-1, 1) == (y_train.values + projected_change)).all()
         elif kind == 'ratio':
             assert (y_test.reshape(-1, 1) == (y_train.values * projected_change)).all()
+
+
+def test_quantile_mapping_1to1_lower_tail_starts_from_y_when_X_fit_is_longer():
+    # y is X shifted by 100, with fewer training values than X.
+    X_train = pd.DataFrame(np.linspace(0, 10, 41))
+    y_train = pd.DataFrame(np.linspace(100, 110, 21))
+
+    model = QuantileMappingReressor(extrapolate='1to1')
+    model.fit(X_train, y_train)
+    y_hat = model.predict(pd.DataFrame([-1.0, 5.0, 11.0]))
+
+    np.testing.assert_allclose(y_hat, [99.0, 105.0, 111.0], atol=0.5)
