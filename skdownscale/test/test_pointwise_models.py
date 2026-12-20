@@ -18,6 +18,7 @@ from skdownscale.pointwise_models import (
     QuantileMappingReressor,
     ZScoreRegressor,
 )
+from skdownscale.pointwise_models.zscore import _expand_params
 
 
 @pytest.fixture(scope='module')
@@ -342,3 +343,32 @@ def test_EquidistantCdfMatcher():
             assert (y_test.reshape(-1, 1) == (y_train.values + projected_change)).all()
         elif kind == 'ratio':
             assert (y_test.reshape(-1, 1) == (y_train.values * projected_change)).all()
+
+
+@pytest.mark.parametrize('start', ['2010-01-01', '2010-06-15'])
+def test_zscore_uses_the_day_of_year_of_each_prediction(start):
+    fit_index = pd.date_range('1981-01-01', '1990-12-31', freq='D')
+    X = pd.DataFrame({'foo': np.sin(2 * np.pi * fit_index.dayofyear / 365.25)}, index=fit_index)
+    bias = np.where((fit_index.dayofyear >= 150) & (fit_index.dayofyear <= 250), 4.0, 0.0)
+    y = X + bias[:, np.newaxis]
+    model = ZScoreRegressor().fit(X, y)
+
+    predict_index = pd.date_range(start, periods=2 * 365, freq='D')
+    X_future = pd.DataFrame(
+        {'foo': np.sin(2 * np.pi * predict_index.dayofyear / 365.25)}, index=predict_index
+    )
+    shift, scale = _expand_params(X_future['foo'], model.shift_, model.scale_)
+
+    day = predict_index.dayofyear
+    np.testing.assert_array_equal(shift.to_numpy(), model.shift_.loc[day].to_numpy())
+    np.testing.assert_array_equal(scale.to_numpy(), model.scale_.loc[day].to_numpy())
+    assert shift.index.equals(predict_index)
+
+
+def test_zscore_uses_day_365_for_a_leap_day():
+    shift = pd.Series(np.arange(1.0, 366.0), index=pd.Index(np.arange(1, 366), name='day'))
+    series = pd.Series(0.0, index=pd.date_range('2012-12-30', '2013-01-01', freq='D'))
+
+    shift_expanded, _ = _expand_params(series, shift, shift)
+
+    assert shift_expanded.tolist() == [365.0, 365.0, 1.0]

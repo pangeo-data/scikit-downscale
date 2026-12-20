@@ -275,47 +275,35 @@ def _expand_params(
 ) -> tuple[pd.Series, pd.Series]:
     """
     Helper function for `predict` that expands the shift and scale parameters
-    from a 365-day average year, to the length of the future series.
+    from an average year to the length of the future series, by the day of
+    year of each sample.
 
     Parameters
     ----------
     series : pd.Series, shape (n_samples, )
-        Samples.
-    shift : pd.Series, shape (364, )
+        Samples, indexed by date.
+    shift : pd.Series, indexed by day of year
         The value by which to adjust the future mean.
-    scale : pd.Series, shape (364, )
+    scale : pd.Series, indexed by day of year
         The value by which to adjust the future standard deviation.
 
     Returns
     -------
     shift_expanded : pd.Series, shape (n_samples, )
-        The value by which to adjust the future mean, repeated over the length
-        of the series.
+        The value by which to adjust the future mean on each sample's day of
+        year.
     scale_expanded : pd.Series, shape (n_samples, )
-        The value by which to adjust the future standard deviation, repeated
-        over the length of the series.
+        The value by which to adjust the future standard deviation on each
+        sample's day of year.
     """
 
-    n_samples = len(series)
-    len_avgyr = min(n_samples, 364)
-    # TODO: update doc string
-    # assert len(shift) == len_avgyr, len(shift)
-    # assert len(scale) == len_avgyr, len(scale)
+    # Look the parameters up by each sample's day of year, so the lookup
+    # stays aligned whatever the first date is and however many years follow.
+    # A leap year's day 366 uses the parameters of day 365.
+    day_of_year = np.minimum(pd.DatetimeIndex(series.index).dayofyear, shift.index.max())
 
-    repeats = int(n_samples / len_avgyr)
-    remainder = n_samples % len_avgyr
-
-    inds = np.concatenate([np.tile(np.arange(len_avgyr), repeats), np.arange(remainder)])
-    if len(inds) != n_samples:
-        raise ValueError(
-            f'Generated indices length {len(inds)} does not match expected n_samples {n_samples}'
-        )
-
-    shift_expanded = shift.iloc[inds]
-    shift_expanded.index = series.index
-
-    scale_expanded = scale.iloc[inds]
-    scale_expanded.index = series.index
+    shift_expanded = pd.Series(shift.loc[day_of_year].to_numpy(), index=series.index)
+    scale_expanded = pd.Series(scale.loc[day_of_year].to_numpy(), index=series.index)
     return shift_expanded, scale_expanded
 
 
