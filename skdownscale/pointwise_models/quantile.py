@@ -302,7 +302,7 @@ class QuantileMappingReressor(RegressorMixin, BaseEstimator):
                 y_hat[inds] = y_fit_min + (X[inds] - X_fit_min)
             elif X_fit_len > y_fit_len:
                 X_fit_at_y_fit_min = np.interp(self._y_cdf.pp[0], self._X_cdf.pp, self._X_cdf.vals)
-                y_hat[inds] = X_fit_min + (X[inds] - X_fit_at_y_fit_min)
+                y_hat[inds] = y_fit_min + (X[inds] - X_fit_at_y_fit_min)
             elif X_fit_len < y_fit_len:
                 y_fit_at_X_fit_min = np.interp(self._X_cdf.pp[0], self._y_cdf.pp, self._y_cdf.vals)
                 y_hat[inds] = y_fit_at_X_fit_min + (X[inds] - X_fit_min)
